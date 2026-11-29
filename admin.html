@@ -33,7 +33,7 @@ button:hover{transform:translateY(-2px)}
 .note{font-size:13px;color:var(--muted);margin-top:10px}
 #toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-30px);background:#1B7F4B;color:#fff;padding:12px 20px;border-radius:12px;opacity:0;transition:.4s var(--ease);z-index:9;font-weight:700;text-align:center;max-width:90vw}
 #toast.show{opacity:1;transform:translate(-50%,0)}#toast.err{background:#b42318}
-.hide{display:none}
+.hide{display:none}.tabs{display:flex;gap:10px;margin-bottom:18px}
 @media(max-width:600px){.row{grid-template-columns:1fr}.save button{flex:1}}
 </style>
 </head>
@@ -42,8 +42,9 @@ button:hover{transform:translateY(-2px)}
 <div id="lock" class="lock">
   <h1 id="lt">Вход в админ-панель</h1>
   <p id="lp">Введите пароль.</p>
-  <input id="pw" type="password" placeholder="Пароль" autocomplete="current-password">
+  <div style="position:relative"><input id="pw" type="password" placeholder="Введите пароль" autocomplete="off" autocapitalize="off" spellcheck="false" style="padding-right:84px"><button type="button" class="ghost" id="eye" style="position:absolute;right:5px;top:5px;padding:6px 12px;font-size:13px">Показать</button></div>
   <button class="pri" id="lb" style="width:100%;margin-top:12px">Войти</button>
+  <p class="note" id="rs" style="text-align:center"><a href="#" id="rl">Забыли пароль? Задать новый</a></p>
 </div>
 
 <div id="app" class="hide">
@@ -70,7 +71,7 @@ const L=[
  ['benefits','Преимущества',[['i','Иконка (эмодзи)'],['t','Заголовок'],['d','Описание','ta']]],
  ['faq','Вопросы и ответы',[['q','Вопрос'],['a','Ответ','ta']]]
 ];
-let D={};
+let D={},AL='ru';const O=()=>AL==='ru'?D:(D.ua=D.ua||{});
 const mk=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 function toast(m,err){const t=$('toast');t.textContent=m;t.className='show'+(err?' err':'');clearTimeout(t._);t._=setTimeout(()=>t.className='',3500)}
 const hash=async s=>{try{return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('')}catch(e){return btoa(unescape(encodeURIComponent(s)))}};
@@ -83,6 +84,10 @@ async function login(){
   if(!saved){localStorage.setItem('adm_pw',h)}else if(h!==saved){toast('Неверный пароль',1);return}
   $('lock').classList.add('hide');$('app').classList.remove('hide');load();
 }
+$('eye').onclick=()=>{const h=$('pw').type==='password';$('pw').type=h?'text':'password';$('eye').textContent=h?'Скрыть':'Показать';$('pw').focus()};
+$('rl').onclick=e=>{e.preventDefault();if(confirm('Старый пароль будет удалён, и вы зададите новый. Продолжить?')){localStorage.removeItem('adm_pw');location.reload()}};
+if(!saved)$('rs').classList.add('hide');
+$('pw').focus();
 $('lb').onclick=login;$('pw').onkeydown=e=>e.key==='Enter'&&login();
 
 async function load(){
@@ -98,15 +103,17 @@ function field(obj,k,l,type){
 }
 function build(){
   const f=$('form');f.replaceChildren();
-  F.forEach(([t,fs])=>{const s=mk('fieldset');s.append(mk('legend',0,t));fs.forEach(([k,l,ty])=>s.append(field(D,k,l,ty)));f.append(s)});
+  const tb=mk('div','tabs');[['ru','Русский'],['ua','Українська']].forEach(([l,n])=>{const b=mk('button',l===AL?'pri':'ghost',n);b.onclick=()=>{AL=l;build()};tb.append(b)});f.append(tb);
+  if(AL==='ua')f.append(mk('p','note','Редактируете украинскую версию. Если поле или список пустые, на сайте используется встроенный перевод. Контакты общие для обоих языков.'));
+  F.forEach(([t,fs],gi)=>{const s=mk('fieldset');s.append(mk('legend',0,t));fs.forEach(([k,l,ty])=>s.append(field(gi===0?D:O(),k,l,ty)));f.append(s)});
   L.forEach(([key,title,fs])=>{
-    D[key]=D[key]||[];const s=mk('fieldset');s.append(mk('legend',0,title));const box=mk('div');s.append(box);
-    const draw=()=>{box.replaceChildren();D[key].forEach((it,n)=>{
+    const S=O();S[key]=S[key]||[];const s=mk('fieldset');s.append(mk('legend',0,title));const box=mk('div');s.append(box);
+    const draw=()=>{box.replaceChildren();S[key].forEach((it,n)=>{
       const d=mk('div','item'),x=mk('button','del','Удалить');
-      x.onclick=()=>{D[key].splice(n,1);draw()};d.append(x);
+      x.onclick=()=>{S[key].splice(n,1);draw()};d.append(x);
       const row=mk('div',fs.length===2?'row':'');fs.forEach(([k,l,ty])=>row.append(field(it,k,l,ty)));d.append(row);box.append(d)})};
     draw();
-    const a=mk('button','ghost add','+ Добавить');a.onclick=()=>{D[key].push({});draw()};s.append(a);f.append(s);
+    const a=mk('button','ghost add','+ Добавить');a.onclick=()=>{S[key].push({});draw()};s.append(a);f.append(s);
   });
   const g=mk('fieldset');g.append(mk('legend',0,'Публикация на GitHub'));
   const gh=JSON.parse(localStorage.getItem('adm_gh')||'{}');
